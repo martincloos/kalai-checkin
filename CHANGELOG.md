@@ -8,6 +8,15 @@ Data, así que se documentan en
 
 ---
 
+## 2026-12-19 — El error de carga solo lo ve quien usa el check-in
+
+- Sin señal, `CheckinSection` le mostraba a **todos** los usuarios de Coach
+  Data "No se pudo cargar el check-in — [object Object]". Ahora sale solo si
+  el usuario tiene barcos asignados, y con texto entendible.
+- Props nuevas, opcionales: `onDeclarantChange` (avisa si tiene barcos cada vez
+  que la base responde) y `knownDeclarant` (el host devuelve ese dato guardado).
+  Así un declarante que abre la app sin señal igual ve el aviso.
+
 ## 2026-09-02 — Pantalla del declarante (Fase 2) + el paquete deja de compilarse al instalarse
 
 - **`src/declarante/CheckinSection.tsx`**: el componente React Native que

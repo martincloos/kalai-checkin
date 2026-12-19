@@ -18,7 +18,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
 //  - Quién abre y cierra la ventana lo decide la base, no el reloj del
 //    teléfono. Acá no se recalcula nada: si el server no la devuelve como
 //    activa, no aparece.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { Button, Card, CheckIcon, useTheme } from 'kalai-ui';
 import { getWindowState, listActiveWindows, listMyBoats, listMyCheckinEvents, submitCheckinBatch, } from '../queries';
@@ -26,10 +26,23 @@ const KIND_LABEL = {
     salida: 'Salida',
     regreso: 'Regreso',
 };
+/**
+ * Los errores de supabase-js son objetos planos con `message`, no instancias
+ * de Error: con `String(err)` salía "[object Object]".
+ */
 function errorText(err) {
-    return err instanceof Error ? err.message : String(err);
+    const message = err?.message;
+    const text = typeof message === 'string' && message ? message : typeof err === 'string' ? err : '';
+    if (/network request failed|failed to fetch|network error|timed? ?out|abort/i.test(text)) {
+        return 'Sin conexión. Cuando tengas señal, volvé a intentar.';
+    }
+    return text || 'Error desconocido. Volvé a intentar.';
 }
-export default function CheckinSection({ supabase, refreshToken }) {
+export default function CheckinSection({ supabase, refreshToken, knownDeclarant = false, onDeclarantChange, }) {
+    // null = la base todavía no respondió en esta apertura de la app.
+    const [isDeclarant, setIsDeclarant] = useState(null);
+    const onDeclarantChangeRef = useRef(onDeclarantChange);
+    onDeclarantChangeRef.current = onDeclarantChange;
     const [windows, setWindows] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -37,6 +50,8 @@ export default function CheckinSection({ supabase, refreshToken }) {
         try {
             setError(null);
             const eventIds = await listMyCheckinEvents(supabase);
+            setIsDeclarant(eventIds.length > 0);
+            onDeclarantChangeRef.current?.(eventIds.length > 0);
             if (eventIds.length === 0) {
                 setWindows([]);
                 return;
@@ -62,8 +77,11 @@ export default function CheckinSection({ supabase, refreshToken }) {
     if (loading)
         return null;
     // Un error tampoco se traga en silencio, pero solo se muestra si el
-    // usuario tiene algo que ver con el check-in.
+    // usuario tiene algo que ver con el check-in: si no, cualquiera que abra
+    // Coach Data sin señal veía un cartel rojo de algo que no usa.
     if (error) {
+        if (!(isDeclarant ?? knownDeclarant))
+            return null;
         return (_jsx(Shell, { children: _jsx(ErrorBanner, { message: error, onRetry: () => void load() }) }));
     }
     if (windows.length === 0)

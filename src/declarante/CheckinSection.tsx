@@ -18,7 +18,7 @@
 //    teléfono. Acá no se recalcula nada: si el server no la devuelve como
 //    activa, no aparece.
 
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ActivityIndicator, Pressable, Text, View } from 'react-native'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Button, Card, CheckIcon, useTheme } from 'kalai-ui'
@@ -40,6 +40,15 @@ export interface CheckinSectionProps {
    * pantalla.
    */
   refreshToken?: number | string
+  /**
+   * Si la última vez que hubo conexión este usuario tenía barcos asignados.
+   * Lo guarda el host (este paquete no tiene almacenamiento propio). Sin
+   * señal no hay forma de preguntarlo, y de esto depende si el error se
+   * muestra o no: ver `onDeclarantChange`.
+   */
+  knownDeclarant?: boolean
+  /** Avisa, cada vez que la base responde, si el usuario tiene barcos asignados. */
+  onDeclarantChange?: (isDeclarant: boolean) => void
 }
 
 const KIND_LABEL: Record<WindowKind, string> = {
@@ -47,11 +56,29 @@ const KIND_LABEL: Record<WindowKind, string> = {
   regreso: 'Regreso',
 }
 
+/**
+ * Los errores de supabase-js son objetos planos con `message`, no instancias
+ * de Error: con `String(err)` salía "[object Object]".
+ */
 function errorText(err: unknown): string {
-  return err instanceof Error ? err.message : String(err)
+  const message = (err as { message?: unknown } | null)?.message
+  const text = typeof message === 'string' && message ? message : typeof err === 'string' ? err : ''
+  if (/network request failed|failed to fetch|network error|timed? ?out|abort/i.test(text)) {
+    return 'Sin conexión. Cuando tengas señal, volvé a intentar.'
+  }
+  return text || 'Error desconocido. Volvé a intentar.'
 }
 
-export default function CheckinSection({ supabase, refreshToken }: CheckinSectionProps) {
+export default function CheckinSection({
+  supabase,
+  refreshToken,
+  knownDeclarant = false,
+  onDeclarantChange,
+}: CheckinSectionProps) {
+  // null = la base todavía no respondió en esta apertura de la app.
+  const [isDeclarant, setIsDeclarant] = useState<boolean | null>(null)
+  const onDeclarantChangeRef = useRef(onDeclarantChange)
+  onDeclarantChangeRef.current = onDeclarantChange
   const [windows, setWindows] = useState<ActiveWindow[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -60,6 +87,8 @@ export default function CheckinSection({ supabase, refreshToken }: CheckinSectio
     try {
       setError(null)
       const eventIds = await listMyCheckinEvents(supabase)
+      setIsDeclarant(eventIds.length > 0)
+      onDeclarantChangeRef.current?.(eventIds.length > 0)
       if (eventIds.length === 0) {
         setWindows([])
         return
@@ -85,8 +114,10 @@ export default function CheckinSection({ supabase, refreshToken }: CheckinSectio
   if (loading) return null
 
   // Un error tampoco se traga en silencio, pero solo se muestra si el
-  // usuario tiene algo que ver con el check-in.
+  // usuario tiene algo que ver con el check-in: si no, cualquiera que abra
+  // Coach Data sin señal veía un cartel rojo de algo que no usa.
   if (error) {
+    if (!(isDeclarant ?? knownDeclarant)) return null
     return (
       <Shell>
         <ErrorBanner message={error} onRetry={() => void load()} />
