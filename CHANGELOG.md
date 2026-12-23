@@ -8,6 +8,8 @@ Data, así que se documentan en
 
 ---
 
+## 2026-12-23 — Declarante: hora de cierre en el cartel
+
 ## 2026-12-23 — Declarante: solo los barcos propios
 
 Quien además era staff o administrador veía todos los barcos y los horarios de todas las clases, porque las consultas confiaban en la RLS. Ahora filtran por las asignaciones del usuario.

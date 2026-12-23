@@ -101,6 +101,11 @@ function ErrorBanner({ message, onRetry }) {
     const { colors } = useTheme();
     return (_jsxs(Card, { style: { marginBottom: 16, borderColor: colors.bad, borderWidth: 1 }, children: [_jsx(Text, { style: { color: colors.bad, fontWeight: '600', marginBottom: 4 }, children: "No se pudo cargar el check-in" }), _jsx(Text, { style: { color: colors.textDim, marginBottom: 12 }, children: message }), _jsx(Button, { label: "Reintentar", onPress: onRetry })] }));
 }
+/** "13:00", en la hora del teléfono. */
+function hourOf(iso) {
+    const d = new Date(iso);
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
 function WindowCard({ supabase, window: w }) {
     const { colors } = useTheme();
     const [boats, setBoats] = useState(null);
@@ -174,9 +179,9 @@ function WindowCard({ supabase, window: w }) {
     }, [boats, checked, saved, supabase, w.id, load]);
     const total = boats?.length ?? 0;
     const marked = boats ? boats.filter((b) => checked[b.id]).length : 0;
-    return (_jsxs(Card, { children: [_jsxs(View, { style: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 }, children: [_jsxs(View, { style: { flex: 1 }, children: [_jsxs(Text, { style: { color: colors.text, fontSize: 17, fontWeight: '700' }, children: [KIND_LABEL[w.kind], " \u2014 ", w.class_name] }), _jsx(Text, { style: { color: colors.textDim, fontSize: 13, marginTop: 2 }, children: total === 0
-                                    ? 'No tenés barcos en esta clase'
-                                    : `${marked} de ${total} ${total === 1 ? 'barco' : 'barcos'}` })] }), _jsx(View, { style: {
+    return (_jsxs(Card, { children: [_jsxs(View, { style: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 }, children: [_jsxs(View, { style: { flex: 1 }, children: [_jsxs(Text, { style: { color: colors.text, fontSize: 17, fontWeight: '700' }, children: [KIND_LABEL[w.kind], " \u2014 ", w.class_name] }), _jsxs(Text, { style: { color: colors.textDim, fontSize: 13, marginTop: 2 }, children: [total === 0
+                                        ? 'No tenés barcos en esta clase'
+                                        : `${marked} de ${total} ${total === 1 ? 'barco' : 'barcos'}`, ` · cierra ${hourOf(w.ends_at)}`] })] }), _jsx(View, { style: {
                             paddingHorizontal: 10,
                             paddingVertical: 4,
                             borderRadius: 999,

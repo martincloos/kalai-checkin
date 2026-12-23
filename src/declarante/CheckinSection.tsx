@@ -159,6 +159,12 @@ function ErrorBanner({ message, onRetry }: { message: string; onRetry: () => voi
   )
 }
 
+/** "13:00", en la hora del teléfono. */
+function hourOf(iso: string): string {
+  const d = new Date(iso)
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
 function WindowCard({ supabase, window: w }: { supabase: SupabaseClient; window: ActiveWindow }) {
   const { colors } = useTheme()
   const [boats, setBoats] = useState<Boat[] | null>(null)
@@ -243,6 +249,7 @@ function WindowCard({ supabase, window: w }: { supabase: SupabaseClient; window:
             {total === 0
               ? 'No tenés barcos en esta clase'
               : `${marked} de ${total} ${total === 1 ? 'barco' : 'barcos'}`}
+            {` · cierra ${hourOf(w.ends_at)}`}
           </Text>
         </View>
         <View
