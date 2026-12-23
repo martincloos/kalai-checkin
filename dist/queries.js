@@ -10,66 +10,64 @@ function k(supabase) {
     return supabase.schema(SCHEMA);
 }
 /**
- * Los eventos en los que el usuario tiene al menos un barco asignado para
- * declarar.
- *
- * Hace falta porque la app mobile de Coach Data no sabe nada de eventos:
- * no tiene selector de evento ni contexto de evento en ningún lado. El
- * banner del declarante tiene que descubrir solo en qué evento está
- * parado.
- *
- * Se consulta `entrant_declarants` y no `event_entrants` a propósito: la
- * RLS de la primera es `user_id = auth.uid()`, así que devuelve exactamente
- * los barcos de este usuario. `event_entrants` le mostraría el roster
- * completo a alguien que además sea staff, y este banner es la vista del
- * declarante, no la del staff.
+ * Las asignaciones propias. Se filtra por usuario a propósito y no se confía
+ * en la RLS: quien además es staff o administrador puede leer todas las del
+ * evento, y esta es la vista del declarante, no la del staff.
  */
-export async function listMyCheckinEvents(supabase) {
+async function listMyAssignments(supabase) {
+    const { data: auth } = await supabase.auth.getSession();
+    const userId = auth.session?.user.id;
+    if (!userId)
+        return [];
     const { data, error } = await k(supabase)
         .from('entrant_declarants')
-        .select('event_entrants!inner(event_id)');
+        .select('entrant_id, event_entrants!inner(event_id, class_id)')
+        .eq('user_id', userId);
     if (error)
         throw error;
     // PostgREST devuelve el embed como objeto o como array según cómo
     // infiera la cardinalidad de la relación; se contemplan los dos.
-    const ids = new Set();
-    for (const row of (data ?? [])) {
+    return (data ?? []).flatMap((row) => {
         const embed = row.event_entrants;
-        for (const e of Array.isArray(embed) ? embed : embed ? [embed] : []) {
-            if (e.event_id)
-                ids.add(e.event_id);
-        }
-    }
-    return Array.from(ids);
+        const list = Array.isArray(embed) ? embed : embed ? [embed] : [];
+        return list.map((e) => ({ entrant_id: row.entrant_id, ...e }));
+    });
 }
 /**
- * Ventanas abiertas AHORA para los barcos del usuario — es lo que alimenta
- * los banners del declarante (uno por combinación clase × acción).
- *
- * La RLS ya limita las ventanas a las clases donde el usuario tiene algún
- * barco asignado, así que no hace falta filtrar por usuario acá. El corte
- * por "abierta" se hace contra `starts_at`/`ends_at` en la base, no contra
- * el reloj del cliente: un cliente con la hora mal no debe ver un banner
- * que no corresponde.
+ * Los eventos donde el usuario tiene barcos para declarar. El banner los
+ * descubre solo: Coach Data no tiene selector de evento.
+ */
+export async function listMyCheckinEvents(supabase) {
+    const mine = await listMyAssignments(supabase);
+    return Array.from(new Set(mine.map((a) => a.event_id)));
+}
+/**
+ * Ventanas abiertas AHORA de las clases donde el usuario tiene barcos (una
+ * por combinación clase × acción). Se filtra acá porque el staff ve las de
+ * todas las clases. El corte por "abierta" lo hace la base contra su reloj.
  */
 export async function listActiveWindows(supabase, eventId) {
-    const { data, error } = await k(supabase).rpc('active_checkin_windows', {
-        p_event_id: eventId,
-    });
+    const [{ data, error }, mine] = await Promise.all([
+        k(supabase).rpc('active_checkin_windows', { p_event_id: eventId }),
+        listMyAssignments(supabase),
+    ]);
     if (error)
         throw error;
-    return (data ?? []);
+    const classes = new Set(mine.filter((a) => a.event_id === eventId).map((a) => a.class_id));
+    return (data ?? []).filter((w) => classes.has(w.class_id));
 }
-/**
- * Los barcos del usuario en una clase. La RLS devuelve solo los que tiene
- * asignados — el filtro real es un permiso en la base, no este `.eq()`.
- */
+/** Los barcos asignados al usuario en una clase. */
 export async function listMyBoats(supabase, eventId, classId) {
+    const mine = (await listMyAssignments(supabase))
+        .filter((a) => a.event_id === eventId && a.class_id === classId)
+        .map((a) => a.entrant_id);
+    if (mine.length === 0)
+        return [];
     const { data, error } = await k(supabase)
         .from('event_entrants')
         .select('id, event_id, class_id, club_id, full_name, sail_number, entrant_crew(*)')
         .eq('event_id', eventId)
-        .eq('class_id', classId)
+        .in('id', mine)
         .order('sail_number');
     if (error)
         throw error;

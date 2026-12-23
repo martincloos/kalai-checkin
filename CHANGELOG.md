@@ -8,6 +8,10 @@ Data, así que se documentan en
 
 ---
 
+## 2026-12-23 — Declarante: solo los barcos propios
+
+Quien además era staff o administrador veía todos los barcos y los horarios de todas las clases, porque las consultas confiaban en la RLS. Ahora filtran por las asignaciones del usuario.
+
 ## 2026-12-23 — Declarante: se manda solo lo que se tocó
 
 Con varios entrenadores para los mismos barcos (club + clase), mandar el estado completo hacía que el segundo en guardar desmarcara lo que había marcado el primero. Ahora `Guardar` envía solo los barcos cambiados en esa pantalla. Sigue valiendo "gana el último" **por barco**.

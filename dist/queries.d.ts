@@ -1,36 +1,17 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ActiveWindow, BatchEntry, Boat, BoatCheckState, CheckinHistoryEntry, CheckinWindow, DeclarantAssignment, DeclarantCandidate, EventClass, NewCheckinWindow } from './types';
 /**
- * Los eventos en los que el usuario tiene al menos un barco asignado para
- * declarar.
- *
- * Hace falta porque la app mobile de Coach Data no sabe nada de eventos:
- * no tiene selector de evento ni contexto de evento en ningún lado. El
- * banner del declarante tiene que descubrir solo en qué evento está
- * parado.
- *
- * Se consulta `entrant_declarants` y no `event_entrants` a propósito: la
- * RLS de la primera es `user_id = auth.uid()`, así que devuelve exactamente
- * los barcos de este usuario. `event_entrants` le mostraría el roster
- * completo a alguien que además sea staff, y este banner es la vista del
- * declarante, no la del staff.
+ * Los eventos donde el usuario tiene barcos para declarar. El banner los
+ * descubre solo: Coach Data no tiene selector de evento.
  */
 export declare function listMyCheckinEvents(supabase: SupabaseClient): Promise<string[]>;
 /**
- * Ventanas abiertas AHORA para los barcos del usuario — es lo que alimenta
- * los banners del declarante (uno por combinación clase × acción).
- *
- * La RLS ya limita las ventanas a las clases donde el usuario tiene algún
- * barco asignado, así que no hace falta filtrar por usuario acá. El corte
- * por "abierta" se hace contra `starts_at`/`ends_at` en la base, no contra
- * el reloj del cliente: un cliente con la hora mal no debe ver un banner
- * que no corresponde.
+ * Ventanas abiertas AHORA de las clases donde el usuario tiene barcos (una
+ * por combinación clase × acción). Se filtra acá porque el staff ve las de
+ * todas las clases. El corte por "abierta" lo hace la base contra su reloj.
  */
 export declare function listActiveWindows(supabase: SupabaseClient, eventId: string): Promise<ActiveWindow[]>;
-/**
- * Los barcos del usuario en una clase. La RLS devuelve solo los que tiene
- * asignados — el filtro real es un permiso en la base, no este `.eq()`.
- */
+/** Los barcos asignados al usuario en una clase. */
 export declare function listMyBoats(supabase: SupabaseClient, eventId: string, classId: string): Promise<Boat[]>;
 /** Estado vigente de cada barco en una ventana (el último evento de cada uno). */
 export declare function getWindowState(supabase: SupabaseClient, windowId: string): Promise<BoatCheckState[]>;
