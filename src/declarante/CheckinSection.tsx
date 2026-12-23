@@ -13,7 +13,7 @@
 //  - Gana el último que aprieta Guardar. Sin bloqueos ni merge ni aviso
 //    al segundo usuario.
 //  - Un envío sin cambios no genera ningún registro: el server calcula el
-//    delta. Por eso se manda SIEMPRE el estado completo de la ventana.
+//    delta. Se mandan solo los barcos que se tocaron en esta pantalla.
 //  - Quién abre y cierra la ventana lo decide la base, no el reloj del
 //    teléfono. Acá no se recalcula nada: si el server no la devuelve como
 //    activa, no aparece.

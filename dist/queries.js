@@ -105,7 +105,7 @@ export async function getCheckinHistory(supabase, windowId, entrantId) {
 /**
  * Envía la declaración completa de una ventana, en lote.
  *
- * Manda el estado que el usuario dejó en pantalla para TODOS sus barcos;
+ * Manda el estado de los barcos que el usuario cambió;
  * el servidor calcula el delta y registra solo los que cambiaron. Si no
  * cambió nada, no se genera ningún registro (`inserted: 0`).
  *
