@@ -105,6 +105,8 @@ function WindowCard({ supabase, window: w }) {
     const { colors } = useTheme();
     const [boats, setBoats] = useState(null);
     const [checked, setChecked] = useState({});
+    // Lo que había en la base al cargar: al guardar se manda solo lo que cambió.
+    const [saved, setSaved] = useState({});
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState(null);
@@ -128,6 +130,7 @@ function WindowCard({ supabase, window: w }) {
             }
             setBoats(myBoats);
             setChecked(byId);
+            setSaved(byId);
         }
         catch (err) {
             setError(errorText(err));
@@ -146,10 +149,12 @@ function WindowCard({ supabase, window: w }) {
         setNotice(null);
         setError(null);
         try {
-            // Se manda el estado de TODOS los barcos, no solo los que cambiaron:
-            // el delta lo calcula el server (submit_checkin_batch). Si no cambió
-            // nada, no se registra nada — eso es deliberado.
-            const entries = boats.map((b) => ({ entrant_id: b.id, checked: !!checked[b.id] }));
+            // Se mandan SOLO los barcos que esta persona tocó. Con dos entrenadores
+            // repartiéndose los chicos, mandar todos haría que el segundo en guardar
+            // desmarcara lo del primero con su pantalla vieja.
+            const entries = boats
+                .filter((b) => !!checked[b.id] !== !!saved[b.id])
+                .map((b) => ({ entrant_id: b.id, checked: !!checked[b.id] }));
             const { inserted } = await submitCheckinBatch(supabase, w.id, entries);
             setNotice(inserted === 0
                 ? 'Sin cambios para registrar'
@@ -166,7 +171,7 @@ function WindowCard({ supabase, window: w }) {
         finally {
             setSaving(false);
         }
-    }, [boats, checked, supabase, w.id, load]);
+    }, [boats, checked, saved, supabase, w.id, load]);
     const total = boats?.length ?? 0;
     const marked = boats ? boats.filter((b) => checked[b.id]).length : 0;
     return (_jsxs(Card, { children: [_jsxs(View, { style: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 }, children: [_jsxs(View, { style: { flex: 1 }, children: [_jsxs(Text, { style: { color: colors.text, fontSize: 17, fontWeight: '700' }, children: [KIND_LABEL[w.kind], " \u2014 ", w.class_name] }), _jsx(Text, { style: { color: colors.textDim, fontSize: 13, marginTop: 2 }, children: total === 0

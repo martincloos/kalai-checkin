@@ -77,6 +77,7 @@ esto parece un bug, no lo es:
 2. **`checkin_events` es append-only y no tiene unique por
    (barco, ventana).** Se esperan varias filas por par: es lo que permite
    registrar "Fran tildó → Martín destildó → Fran volvió a tildar".
+0. **Guardar manda solo los barcos tocados**, nunca la lista completa (2026-12-23).
 3. **Concurrencia: gana el último que aprieta Guardar.** Sin bloqueos, sin
    merge, sin advertencia al segundo usuario. Todos los envíos quedan
    registrados igual.

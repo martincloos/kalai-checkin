@@ -163,6 +163,8 @@ function WindowCard({ supabase, window: w }: { supabase: SupabaseClient; window:
   const { colors } = useTheme()
   const [boats, setBoats] = useState<Boat[] | null>(null)
   const [checked, setChecked] = useState<Record<string, boolean>>({})
+  // Lo que había en la base al cargar: al guardar se manda solo lo que cambió.
+  const [saved, setSaved] = useState<Record<string, boolean>>({})
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -185,6 +187,7 @@ function WindowCard({ supabase, window: w }: { supabase: SupabaseClient; window:
       }
       setBoats(myBoats)
       setChecked(byId)
+      setSaved(byId)
     } catch (err) {
       setError(errorText(err))
     } finally {
@@ -202,10 +205,12 @@ function WindowCard({ supabase, window: w }: { supabase: SupabaseClient; window:
     setNotice(null)
     setError(null)
     try {
-      // Se manda el estado de TODOS los barcos, no solo los que cambiaron:
-      // el delta lo calcula el server (submit_checkin_batch). Si no cambió
-      // nada, no se registra nada — eso es deliberado.
-      const entries = boats.map((b) => ({ entrant_id: b.id, checked: !!checked[b.id] }))
+      // Se mandan SOLO los barcos que esta persona tocó. Con dos entrenadores
+      // repartiéndose los chicos, mandar todos haría que el segundo en guardar
+      // desmarcara lo del primero con su pantalla vieja.
+      const entries = boats
+        .filter((b) => !!checked[b.id] !== !!saved[b.id])
+        .map((b) => ({ entrant_id: b.id, checked: !!checked[b.id] }))
       const { inserted } = await submitCheckinBatch(supabase, w.id, entries)
       setNotice(
         inserted === 0
@@ -222,7 +227,7 @@ function WindowCard({ supabase, window: w }: { supabase: SupabaseClient; window:
     } finally {
       setSaving(false)
     }
-  }, [boats, checked, supabase, w.id, load])
+  }, [boats, checked, saved, supabase, w.id, load])
 
   const total = boats?.length ?? 0
   const marked = boats ? boats.filter((b) => checked[b.id]).length : 0
